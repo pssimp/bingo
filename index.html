@@ -79,6 +79,17 @@
       line-height: 1.45;
     }
 
+    .finished-note {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
     @media (max-width: 780px) {
       .panel.game-panel {
         max-width: 560px;
@@ -125,6 +136,22 @@
       margin-bottom: 16px;
       font-size: 0.95rem;
       color: #cbd5e1;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .audio-btn {
+      background: transparent;
+      border: 1px solid #475569;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
     }
 
     .logout-btn {
@@ -156,12 +183,21 @@
       line-height: 1.25;
       cursor: pointer;
       user-select: none;
-      transition: background 0.15s ease, transform 0.1s ease;
+      transition: background 0.15s ease, transform 0.1s ease, opacity 0.2s ease;
       overflow: hidden;
     }
 
-    .cell:hover { background: var(--tile-hover); }
-    .cell:active { transform: scale(0.96); }
+    .cell:hover:not(.locked) { background: var(--tile-hover); }
+    .cell:active:not(.locked) { transform: scale(0.96); }
+
+    .cell.locked {
+      cursor: default;
+      opacity: 0.78;
+    }
+
+    .cell.locked.win-tile {
+      opacity: 1;
+    }
 
     .cell.marked::after {
       content: "✕";
@@ -246,6 +282,7 @@
 </head>
 <body>
 
+  <audio id="bg-music" src="BingoBreaktime.mp3" loop preload="auto"></audio>
   <canvas id="confetti-canvas"></canvas>
 
   <!-- Bejelentkező nézet -->
@@ -260,7 +297,10 @@
   <div id="game-view" class="panel game-panel hidden">
     <div class="header-bar">
       <span>Játékos: <strong id="player-display"></strong></span>
-      <button type="button" class="logout-btn" id="reset-btn">Felhasználóváltás</button>
+      <div class="header-actions">
+        <button type="button" class="audio-btn" id="music-btn">Zene: KI</button>
+        <button type="button" class="logout-btn" id="reset-btn">Felhasználóváltás</button>
+      </div>
     </div>
     <div class="game-layout">
       <div class="grid" id="bingo-grid"></div>
@@ -272,6 +312,9 @@
           <li>Ha egy sorban, oszlopban vagy átlósan van négy találatod nyertél! Gyere a payroll szobába a nyereményért</li>
           <li>Ha újratöltöd az oldalt vagy becsukod akkor új, üres bingó kártyát kapsz</li>
         </ul>
+        <div id="finished-note" class="finished-note hidden">
+          BINGÓ! A kártyád lezárult – új kártyához töltsd újra az oldalt vagy válts felhasználót.
+        </div>
       </aside>
     </div>
   </div>
@@ -310,7 +353,8 @@
       username: "",
       cards: [],
       marked: Array(16).fill(false),
-      loggedLines: []
+      loggedLines: [],
+      gameOver: false
     };
 
     const loginView = document.getElementById("login-view");
@@ -320,6 +364,37 @@
     const bingoGrid = document.getElementById("bingo-grid");
     const bingoBanner = document.getElementById("bingo-banner");
     const bingoStatus = document.getElementById("bingo-status");
+    const finishedNote = document.getElementById("finished-note");
+
+    // --- Háttérzene (`BingoBreaktime.mp3`) ---
+    const bgMusic = document.getElementById("bg-music");
+    const musicBtn = document.getElementById("music-btn");
+    bgMusic.volume = 0.25;
+    let musicEnabled = true;
+
+    function updateMusicButton() {
+      const isPlaying = musicEnabled && !bgMusic.paused;
+      musicBtn.textContent = isPlaying ? "Zene: BE" : "Zene: KI";
+    }
+
+    function startBackgroundMusic() {
+      if (!musicEnabled) {
+        updateMusicButton();
+        return;
+      }
+      bgMusic.play().then(updateMusicButton).catch(updateMusicButton);
+    }
+
+    musicBtn.addEventListener("click", () => {
+      if (!bgMusic.paused) {
+        musicEnabled = false;
+        bgMusic.pause();
+        updateMusicButton();
+      } else {
+        musicEnabled = true;
+        bgMusic.play().then(updateMusicButton).catch(updateMusicButton);
+      }
+    });
 
     // --- Web Audio hangeffektusok ---
     let audioCtx = null;
@@ -347,7 +422,6 @@
       return buffer;
     }
 
-    // Filctoll hangja papíron csempére kattintáskor
     function playMarkerSound(isMarking = true) {
       const ctx = getAudioContext();
       if (!ctx) return;
@@ -391,7 +465,6 @@
       noise.stop(now + duration + 0.02);
     }
 
-    // Party popper + taps + éljenzés a BINGÓ eseménynél
     function playBingoCelebrationSound() {
       const ctx = getAudioContext();
       if (!ctx) return;
@@ -505,14 +578,17 @@
 
     function startNewSession(name) {
       getAudioContext();
+      startBackgroundMusic();
       console.log("Bingó munkamenet indul:", name);
       bingoBanner.classList.remove("show");
       bingoBanner.style.pointerEvents = "none";
+      finishedNote.classList.add("hidden");
       state = {
         username: name.trim(),
         cards: shufflePool(BINGO_POOL),
         marked: Array(16).fill(false),
-        loggedLines: []
+        loggedLines: [],
+        gameOver: false
       };
       renderGame();
     }
@@ -521,6 +597,7 @@
       loginView.classList.add("hidden");
       gameView.classList.remove("hidden");
       playerDisplay.textContent = state.username;
+      finishedNote.classList.toggle("hidden", !state.gameOver);
       bingoGrid.innerHTML = "";
 
       const win = findActiveWin();
@@ -533,24 +610,34 @@
         cell.className =
           "cell" +
           (isMarked ? " marked" : "") +
-          (isWinTile ? " win-tile" : "");
+          (isWinTile ? " win-tile" : "") +
+          (state.gameOver ? " locked" : "");
         cell.textContent = text;
-        cell.addEventListener("click", () => toggleCell(idx));
+        cell.setAttribute("aria-disabled", state.gameOver ? "true" : "false");
+        if (!state.gameOver) {
+          cell.addEventListener("click", () => toggleCell(idx));
+        }
         bingoGrid.appendChild(cell);
       });
     }
 
     function toggleCell(idx) {
+      if (state.gameOver) return;
+
       const nextMarked = !state.marked[idx];
       state.marked[idx] = nextMarked;
       playMarkerSound(nextMarked);
-      renderGame();
 
       const win = findActiveWin();
       if (win && !state.loggedLines.includes(win.name)) {
+        state.gameOver = true;
         state.loggedLines.push(win.name);
+        renderGame();
         triggerBingoCelebration(win.name);
+        return;
       }
+
+      renderGame();
     }
 
     function findActiveWin() {
