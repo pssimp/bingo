@@ -215,13 +215,13 @@
   </div>
 
   <script>
-    // 1. PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL HERE
+    // 1. GOOGLE APPS SCRIPT WEB APP URL
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzHeNw0fy8s1y3z-azE58JabvCNEDgaLKL_gYXq-V-z8STBr_pY0oJu-si3bLTAg1hz7Q/exec";
 
-    // 2. EDIT YOUR POOL OF BINGO ITEMS HERE (Minimum 16 items; add more for extra variety!)
+    // 2. POOL OF BINGO ITEMS (Minimum 16 items)
     const BINGO_POOL = [
       "Wizzair!", "Focis hasonlat", "Vitorlás/hajós hasonlat", "Autós hasonlat",
-      'Technikai nehézségek (Hallotok...?)', "Piacvezető könyvelőcég vagyunk", "People development", "Euró árfolyam",
+      'Technikai nehézségek ("Hallotok...?")', "Piacvezető könyvelőcég vagyunk", "People development", "Euró árfolyam",
       "PAPC vagy EBIT", "Együttműködés BGE-vel", "Central planning", "Chat GPT",
       "Promotion party dátum", "Régiós partnerek/külföldi irodák", "Wellbeing Academy", "Covid",
       "Olaj/benzin ára", "Loan staff", "SME klub", "AI elveszi a munkánkat"
@@ -247,7 +247,7 @@
       username: "",
       cards: [],
       marked: Array(16).fill(false),
-      hasWon: false
+      loggedLines: []
     };
 
     const loginView = document.getElementById("login-view");
@@ -267,31 +267,15 @@
       return arr.slice(0, 16);
     }
 
-    function saveState() {
-      localStorage.setItem("bingo_4x4_state", JSON.stringify(state));
-    }
-
-    function loadSavedState() {
-      const raw = localStorage.getItem("bingo_4x4_state");
-      if (!raw) return false;
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.username && Array.isArray(parsed.cards) && parsed.cards.length === 16) {
-          state = parsed;
-          return true;
-        }
-      } catch (_) {}
-      return false;
-    }
-
     function startNewSession(name) {
+      bingoBanner.classList.remove("show");
+      bingoBanner.style.pointerEvents = "none";
       state = {
         username: name.trim(),
         cards: shufflePool(BINGO_POOL),
         marked: Array(16).fill(false),
-        hasWon: false
+        loggedLines: []
       };
-      saveState();
       renderGame();
     }
 
@@ -301,54 +285,53 @@
       playerDisplay.textContent = state.username;
       bingoGrid.innerHTML = "";
 
+      const win = findActiveWin();
+      const winSet = new Set(win ? win.indices : []);
+
       state.cards.forEach((text, idx) => {
         const cell = document.createElement("div");
-        cell.className = "cell" + (state.marked[idx] ? " marked" : "");
+        const isMarked = state.marked[idx];
+        const isWinTile = isMarked && winSet.has(idx);
+        cell.className =
+          "cell" +
+          (isMarked ? " marked" : "") +
+          (isWinTile ? " win-tile" : "");
         cell.textContent = text;
         cell.addEventListener("click", () => toggleCell(idx));
         bingoGrid.appendChild(cell);
       });
-
-      if (state.hasWon) {
-        const win = checkWin();
-        if (win) highlightWinningCells(win.indices);
-      }
     }
 
     function toggleCell(idx) {
+      // Clicking an already-marked cell removes its X
       state.marked[idx] = !state.marked[idx];
-      saveState();
       renderGame();
 
-      const win = checkWin();
-      if (win && !state.hasWon) {
-        state.hasWon = true;
-        saveState();
-        highlightWinningCells(win.indices);
-        triggerBingoCelebration(win.name);
+      const win = findActiveWin();
+      if (win) {
+        if (!state.loggedLines.includes(win.name)) {
+          state.loggedLines.push(win.name);
+          triggerBingoCelebration(win.name);
+        }
       }
     }
 
-    function checkWin() {
+    // Returns a winning pattern ONLY if all 4 tiles in that line currently have an X
+    function findActiveWin() {
       for (const pattern of WIN_PATTERNS) {
-        if (pattern.indices.every(i => state.marked[i])) {
+        if (pattern.indices.every(i => state.marked[i] === true)) {
           return pattern;
         }
       }
       return null;
     }
 
-    function highlightWinningCells(indices) {
-      const cells = bingoGrid.querySelectorAll(".cell");
-      indices.forEach(i => cells[i]?.classList.add("win-tile"));
-    }
-
     function triggerBingoCelebration(winningLine) {
+      bingoStatus.textContent = `Recording ${state.username} (${winningLine})...`;
       bingoBanner.classList.add("show");
       launchConfetti();
       recordWinnerToSheet(winningLine);
 
-      // Hide overlay on click so player can still view their board
       setTimeout(() => {
         bingoBanner.style.pointerEvents = "auto";
         bingoBanner.onclick = () => {
@@ -383,50 +366,4 @@
     }
 
     async function recordWinnerToSheet(winningLine) {
-      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("YOUR_APPS_SCRIPT")) {
-        bingoStatus.textContent = "BINGO! (Connect Apps Script URL to log winners)";
-        return;
-      }
-
-      try {
-        await fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            username: state.username,
-            winningLine: winningLine,
-            cardLayout: state.cards.join(" | ")
-          })
-        });
-        bingoStatus.textContent = `Logged ${state.username} (${winningLine}) to leaderboard!`;
-      } catch (err) {
-        bingoStatus.textContent = "BINGO! (Could not reach Google Sheet)";
-      }
-    }
-
-    document.getElementById("start-btn").addEventListener("click", () => {
-      const name = usernameInput.value.trim();
-      if (!name) return usernameInput.focus();
-      startNewSession(name);
-    });
-
-    usernameInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") document.getElementById("start-btn").click();
-    });
-
-    document.getElementById("reset-btn").addEventListener("click", () => {
-      localStorage.removeItem("bingo_4x4_state");
-      bingoBanner.classList.remove("show");
-      gameView.classList.add("hidden");
-      loginView.classList.remove("hidden");
-      usernameInput.value = "";
-    });
-
-    // Restore existing session on page reload
-    if (loadSavedState()) {
-      renderGame();
-    }
-  </script>
-</body>
-</html>
+      if (!APPS_SCRIPT_URL || AP
