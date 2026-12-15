@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hu">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>4x4 Team Bingo</title>
+  <title>4×4 Csapat Bingó</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -39,6 +39,53 @@
       text-align: center;
       position: relative;
       z-index: 2;
+    }
+
+    .panel.game-panel {
+      max-width: 920px;
+      text-align: left;
+    }
+
+    .game-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .rules-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .rules-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 12px;
+      letter-spacing: 0.3px;
+    }
+
+    .rules-list {
+      list-style: disc;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      color: #cbd5e1;
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 780px) {
+      .panel.game-panel {
+        max-width: 560px;
+      }
+      .game-layout {
+        grid-template-columns: 1fr;
+      }
     }
 
     h1 { font-size: 2rem; margin-bottom: 8px; color: var(--accent); letter-spacing: 1px; }
@@ -201,27 +248,38 @@
 
   <canvas id="confetti-canvas"></canvas>
 
-  <!-- Login View -->
+  <!-- Bejelentkező nézet -->
   <div id="login-view" class="panel">
-    <h1>BINGO</h1>
-    <p class="sub">Enter your name to generate your unique 4×4 card</p>
-    <input type="text" id="username-input" placeholder="Your name or nickname..." maxlength="30" />
-    <button type="button" id="start-btn">Start Playing</button>
+    <h1>BINGÓ</h1>
+    <p class="sub">Add meg a neved az egyedi 4×4-es kártyád legenerálásához</p>
+    <input type="text" id="username-input" placeholder="A neved vagy beceneved..." maxlength="30" />
+    <button type="button" id="start-btn">Játék indítása</button>
   </div>
 
-  <!-- Game View -->
-  <div id="game-view" class="panel hidden">
+  <!-- Játék nézet -->
+  <div id="game-view" class="panel game-panel hidden">
     <div class="header-bar">
-      <span>Player: <strong id="player-display"></strong></span>
-      <button type="button" class="logout-btn" id="reset-btn">Switch User</button>
+      <span>Játékos: <strong id="player-display"></strong></span>
+      <button type="button" class="logout-btn" id="reset-btn">Felhasználóváltás</button>
     </div>
-    <div class="grid" id="bingo-grid"></div>
+    <div class="game-layout">
+      <div class="grid" id="bingo-grid"></div>
+      <aside class="rules-box" aria-label="Játékszabályok">
+        <div class="rules-title">Játékszabályok</div>
+        <ul class="rules-list">
+          <li>Ha a PS All meeting során elhangzik valami amit a kártyán látsz, kattintással tudod megjelölni a mezőt. (nem kell szó szerint legyen)</li>
+          <li>Ha mellé kattintasz, akkor újabb kattintással törölheted az X-et</li>
+          <li>Ha egy sorban, oszlopban vagy átlósan van négy találatod nyertél! Gyere a payroll szobába a nyereményért</li>
+          <li>Ha újratöltöd az oldalt vagy becsukod akkor új, üres bingó kártyát kapsz</li>
+        </ul>
+      </aside>
+    </div>
   </div>
 
-  <!-- BINGO Overlay -->
+  <!-- BINGÓ felirat -->
   <div id="bingo-banner">
-    <div class="bingo-word">BINGO!</div>
-    <div class="bingo-sub" id="bingo-status">Winner recorded!</div>
+    <div class="bingo-word">BINGÓ!</div>
+    <div class="bingo-sub" id="bingo-status">Nyertes rögzítve!</div>
   </div>
 
   <script>
@@ -236,16 +294,16 @@
     ];
 
     const WIN_PATTERNS = [
-      { name: "Row 1", indices: [0, 1, 2, 3] },
-      { name: "Row 2", indices: [4, 5, 6, 7] },
-      { name: "Row 3", indices: [8, 9, 10, 11] },
-      { name: "Row 4", indices: [12, 13, 14, 15] },
-      { name: "Column 1", indices: [0, 4, 8, 12] },
-      { name: "Column 2", indices: [1, 5, 9, 13] },
-      { name: "Column 3", indices: [2, 6, 10, 14] },
-      { name: "Column 4", indices: [3, 7, 11, 15] },
-      { name: "Diagonal (Top-Left to Bottom-Right)", indices: [0, 5, 10, 15] },
-      { name: "Diagonal (Top-Right to Bottom-Left)", indices: [3, 6, 9, 12] }
+      { name: "1. sor", indices: [0, 1, 2, 3] },
+      { name: "2. sor", indices: [4, 5, 6, 7] },
+      { name: "3. sor", indices: [8, 9, 10, 11] },
+      { name: "4. sor", indices: [12, 13, 14, 15] },
+      { name: "1. oszlop", indices: [0, 4, 8, 12] },
+      { name: "2. oszlop", indices: [1, 5, 9, 13] },
+      { name: "3. oszlop", indices: [2, 6, 10, 14] },
+      { name: "4. oszlop", indices: [3, 7, 11, 15] },
+      { name: "Átló (bal felső – jobb alsó)", indices: [0, 5, 10, 15] },
+      { name: "Átló (jobb felső – bal alsó)", indices: [3, 6, 9, 12] }
     ];
 
     let state = {
@@ -263,6 +321,174 @@
     const bingoBanner = document.getElementById("bingo-banner");
     const bingoStatus = document.getElementById("bingo-status");
 
+    // --- Web Audio hangeffektusok ---
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function createNoiseBuffer(ctx, durationSec) {
+      const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buffer;
+    }
+
+    // Filctoll hangja papíron csempére kattintáskor
+    function playMarkerSound(isMarking = true) {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const duration = isMarking ? 0.16 : 0.12;
+      const noiseBuffer = createNoiseBuffer(ctx, duration + 0.03);
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer;
+
+      const bandpass = ctx.createBiquadFilter();
+      bandpass.type = "bandpass";
+      const baseFreq = isMarking ? (1850 + Math.random() * 350) : (1450 + Math.random() * 250);
+      bandpass.frequency.setValueAtTime(baseFreq, now);
+      bandpass.frequency.exponentialRampToValueAtTime(
+        isMarking ? baseFreq * 1.22 : baseFreq * 0.82,
+        now + duration
+      );
+      bandpass.Q.setValueAtTime(2.6, now);
+
+      const highshelf = ctx.createBiquadFilter();
+      highshelf.type = "highshelf";
+      highshelf.frequency.setValueAtTime(2400, now);
+      highshelf.gain.setValueAtTime(isMarking ? 4 : 1.5, now);
+
+      const gain = ctx.createGain();
+      const peakGain = isMarking ? 0.28 : 0.18;
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(peakGain, now + 0.018);
+      gain.gain.setValueAtTime(peakGain * 0.72, now + duration * 0.45);
+      gain.gain.linearRampToValueAtTime(peakGain * 0.95, now + duration * 0.55);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+      noise.connect(bandpass);
+      bandpass.connect(highshelf);
+      highshelf.connect(gain);
+      gain.connect(ctx.destination);
+
+      noise.start(now);
+      noise.stop(now + duration + 0.02);
+    }
+
+    // Party popper + taps + éljenzés a BINGÓ eseménynél
+    function playBingoCelebrationSound() {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+
+      const popBuffer = createNoiseBuffer(ctx, 0.35);
+      const popNoise = ctx.createBufferSource();
+      popNoise.buffer = popBuffer;
+
+      const popFilter = ctx.createBiquadFilter();
+      popFilter.type = "highpass";
+      popFilter.frequency.setValueAtTime(900, now);
+      popFilter.frequency.exponentialRampToValueAtTime(320, now + 0.25);
+
+      const popGain = ctx.createGain();
+      popGain.gain.setValueAtTime(0.001, now);
+      popGain.gain.linearRampToValueAtTime(0.55, now + 0.008);
+      popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      popNoise.connect(popFilter);
+      popFilter.connect(popGain);
+      popGain.connect(ctx.destination);
+      popNoise.start(now);
+      popNoise.stop(now + 0.32);
+
+      const clapCount = 34;
+      for (let i = 0; i < clapCount; i++) {
+        const t = now + 0.12 + (i / clapCount) * 1.9 + (Math.random() - 0.5) * 0.03;
+        const clapLen = 0.035 + Math.random() * 0.025;
+        const clapBuf = createNoiseBuffer(ctx, clapLen + 0.01);
+        const clapSrc = ctx.createBufferSource();
+        clapSrc.buffer = clapBuf;
+
+        const clapBand = ctx.createBiquadFilter();
+        clapBand.type = "bandpass";
+        clapBand.frequency.setValueAtTime(1350 + Math.random() * 650, t);
+        clapBand.Q.setValueAtTime(1.4, t);
+
+        const clapGain = ctx.createGain();
+        const envelopeScale = Math.min(1, 0.35 + (i / clapCount) * 0.85);
+        clapGain.gain.setValueAtTime(0.001, t);
+        clapGain.gain.linearRampToValueAtTime(0.24 * envelopeScale, t + 0.005);
+        clapGain.gain.exponentialRampToValueAtTime(0.0008, t + clapLen);
+
+        clapSrc.connect(clapBand);
+        clapBand.connect(clapGain);
+        clapGain.connect(ctx.destination);
+        clapSrc.start(t);
+        clapSrc.stop(t + clapLen + 0.01);
+      }
+
+      const cheerDuration = 2.4;
+      const cheerStart = now + 0.18;
+      const cheerBuf = createNoiseBuffer(ctx, cheerDuration + 0.1);
+      const cheerSrc = ctx.createBufferSource();
+      cheerSrc.buffer = cheerBuf;
+
+      const cheerBand = ctx.createBiquadFilter();
+      cheerBand.type = "bandpass";
+      cheerBand.frequency.setValueAtTime(650, cheerStart);
+      cheerBand.frequency.linearRampToValueAtTime(1150, cheerStart + 0.9);
+      cheerBand.frequency.linearRampToValueAtTime(820, cheerStart + cheerDuration);
+      cheerBand.Q.setValueAtTime(0.85, cheerStart);
+
+      const cheerGain = ctx.createGain();
+      cheerGain.gain.setValueAtTime(0.001, cheerStart);
+      cheerGain.gain.linearRampToValueAtTime(0.22, cheerStart + 0.55);
+      cheerGain.gain.setValueAtTime(0.20, cheerStart + 1.4);
+      cheerGain.gain.exponentialRampToValueAtTime(0.0008, cheerStart + cheerDuration);
+
+      cheerSrc.connect(cheerBand);
+      cheerBand.connect(cheerGain);
+      cheerGain.connect(ctx.destination);
+      cheerSrc.start(cheerStart);
+      cheerSrc.stop(cheerStart + cheerDuration + 0.05);
+
+      const fanfareNotes = [523.25, 659.25, 783.99];
+      fanfareNotes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+        const noteStart = now + 0.08 + idx * 0.07;
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, noteStart);
+
+        oscGain.gain.setValueAtTime(0.001, noteStart);
+        oscGain.gain.linearRampToValueAtTime(0.08, noteStart + 0.04);
+        oscGain.gain.exponentialRampToValueAtTime(0.0008, noteStart + 0.95);
+
+        osc.connect(oscGain);
+        oscGain.connect(ctx.destination);
+        osc.start(noteStart);
+        osc.stop(noteStart + 1.0);
+      });
+    }
+
     bingoBanner.addEventListener("click", () => {
       bingoBanner.classList.remove("show");
       bingoBanner.style.pointerEvents = "none";
@@ -278,7 +504,8 @@
     }
 
     function startNewSession(name) {
-      console.log("Starting Bingo session for:", name);
+      getAudioContext();
+      console.log("Bingó munkamenet indul:", name);
       bingoBanner.classList.remove("show");
       bingoBanner.style.pointerEvents = "none";
       state = {
@@ -314,7 +541,9 @@
     }
 
     function toggleCell(idx) {
-      state.marked[idx] = !state.marked[idx];
+      const nextMarked = !state.marked[idx];
+      state.marked[idx] = nextMarked;
+      playMarkerSound(nextMarked);
       renderGame();
 
       const win = findActiveWin();
@@ -334,9 +563,10 @@
     }
 
     function triggerBingoCelebration(winningLine) {
-      bingoStatus.textContent = `Recording ${state.username} (${winningLine})...`;
+      bingoStatus.textContent = `${state.username} rögzítése (${winningLine})...`;
       bingoBanner.classList.add("show");
       launchConfetti();
+      playBingoCelebrationSound();
       recordWinnerToSheet(winningLine);
 
       setTimeout(() => {
@@ -388,7 +618,7 @@
 
     async function recordWinnerToSheet(winningLine) {
       if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("YOUR_APPS_SCRIPT")) {
-        bingoStatus.textContent = "BINGO! (Connect Apps Script URL to log winners)";
+        bingoStatus.textContent = "BINGÓ! (Add meg az Apps Script URL-t a nyertesek rögzítéséhez)";
         return;
       }
 
@@ -403,9 +633,9 @@
             cardLayout: state.cards.join(" | ")
           })
         });
-        bingoStatus.textContent = `Logged ${state.username} (${winningLine}) to leaderboard!`;
+        bingoStatus.textContent = `${state.username} (${winningLine}) rögzítve a táblázatban!`;
       } catch (err) {
-        bingoStatus.textContent = "BINGO! (Could not reach Google Sheet)";
+        bingoStatus.textContent = "BINGÓ! (Nem sikerült elérni a Google Sheetet)";
       }
     }
 
