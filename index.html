@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>4x4 Team Bingo</title>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -38,6 +37,8 @@
       width: 100%;
       max-width: 560px;
       text-align: center;
+      position: relative;
+      z-index: 2;
     }
 
     h1 { font-size: 2rem; margin-bottom: 8px; color: var(--accent); letter-spacing: 1px; }
@@ -115,7 +116,6 @@
     .cell:hover { background: var(--tile-hover); }
     .cell:active { transform: scale(0.96); }
 
-    /* Big X overlay when marked */
     .cell.marked::after {
       content: "✕";
       position: absolute;
@@ -140,7 +140,15 @@
       to { transform: scale(1); opacity: 1; }
     }
 
-    /* Big BINGO banner */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 40;
+    }
+
     #bingo-banner {
       position: fixed;
       inset: 0;
@@ -190,6 +198,8 @@
   </style>
 </head>
 <body>
+
+  <canvas id="confetti-canvas"></canvas>
 
   <!-- Login View -->
   <div id="login-view" class="panel">
@@ -268,6 +278,7 @@
     }
 
     function startNewSession(name) {
+      console.log("Starting Bingo session for:", name);
       bingoBanner.classList.remove("show");
       bingoBanner.style.pointerEvents = "none";
       state = {
@@ -334,75 +345,17 @@
     }
 
     function launchConfetti() {
-      if (typeof confetti !== "function") return;
-      const duration = 4000;
-      const end = Date.now() + duration;
+      const canvas = document.getElementById("confetti-canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
 
-      (function frame() {
-        confetti({
-          particleCount: 6,
-          angle: 60,
-          spread: 65,
-          origin: { x: 0, y: 0.65 }
-        });
-        confetti({
-          particleCount: 6,
-          angle: 120,
-          spread: 65,
-          origin: { x: 1, y: 0.65 }
-        });
-
-        if (Date.now() < end) {
-          requestAnimationFrame(frame);
-        }
-      })();
-    }
-
-    async function recordWinnerToSheet(winningLine) {
-      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("YOUR_APPS_SCRIPT")) {
-        bingoStatus.textContent = "BINGO! (Connect Apps Script URL to log winners)";
-        return;
-      }
-
-      try {
-        await fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            username: state.username,
-            winningLine: winningLine,
-            cardLayout: state.cards.join(" | ")
-          })
-        });
-        bingoStatus.textContent = `Logged ${state.username} (${winningLine}) to leaderboard!`;
-      } catch (err) {
-        bingoStatus.textContent = "BINGO! (Could not reach Google Sheet)";
-      }
-    }
-
-    function handleStart() {
-      const name = usernameInput.value.trim();
-      if (!name) {
-        usernameInput.focus();
-        return;
-      }
-      startNewSession(name);
-    }
-
-    document.getElementById("start-btn").addEventListener("click", handleStart);
-
-    usernameInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") handleStart();
-    });
-
-    document.getElementById("reset-btn").addEventListener("click", () => {
-      bingoBanner.classList.remove("show");
-      bingoBanner.style.pointerEvents = "none";
-      gameView.classList.add("hidden");
-      loginView.classList.remove("hidden");
-      usernameInput.value = "";
-    });
-  </script>
-</body>
-</html>
+      const colors = ["#facc15", "#f97316", "#ef4444", "#22c55e", "#38bdf8", "#a855f7"];
+      const pieces = Array.from({ length: 120 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height * 0.5,
+        w: 8 + Math.random() * 8,
+        h: 5 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: 3 + Math.random() * 5,
+        vx: -
