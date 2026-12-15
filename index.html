@@ -358,4 +358,79 @@
         h: 5 + Math.random() * 6,
         color: colors[Math.floor(Math.random() * colors.length)],
         vy: 3 + Math.random() * 5,
-        vx: -
+        vx: -2 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vRot: -0.15 + Math.random() * 0.3
+      }));
+
+      const end = Date.now() + 4000;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const p of pieces) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+        if (Date.now() < end) {
+          requestAnimationFrame(draw);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      requestAnimationFrame(draw);
+    }
+
+    async function recordWinnerToSheet(winningLine) {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("YOUR_APPS_SCRIPT")) {
+        bingoStatus.textContent = "BINGO! (Connect Apps Script URL to log winners)";
+        return;
+      }
+
+      try {
+        await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: state.username,
+            winningLine: winningLine,
+            cardLayout: state.cards.join(" | ")
+          })
+        });
+        bingoStatus.textContent = `Logged ${state.username} (${winningLine}) to leaderboard!`;
+      } catch (err) {
+        bingoStatus.textContent = "BINGO! (Could not reach Google Sheet)";
+      }
+    }
+
+    function handleStart() {
+      const name = usernameInput.value.trim();
+      if (!name) {
+        usernameInput.focus();
+        return;
+      }
+      startNewSession(name);
+    }
+
+    document.getElementById("start-btn").addEventListener("click", handleStart);
+
+    usernameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") handleStart();
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      bingoBanner.classList.remove("show");
+      bingoBanner.style.pointerEvents = "none";
+      gameView.classList.add("hidden");
+      loginView.classList.remove("hidden");
+      usernameInput.value = "";
+    });
+  </script>
+</body>
+</html>
